@@ -10,7 +10,6 @@ from typing import List
 
 CATALOG = Path("packaging/released-skills.txt")
 SKILL_PATH = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*")
-TABLE = re.compile(r"(?m)^[ \t]*\[")
 ADAPTER_SKILL = re.compile(r"\[\[adapters\.(openclaw|hermes)\.skills\]\][ \t]*(?:#.*)?")
 NAME = re.compile(
     r"""(?m)^[ \t]*name[ \t]*=[ \t]*["']([A-Za-z0-9][A-Za-z0-9_.-]*)["'][ \t]*(?:#.*)?$"""
@@ -60,10 +59,50 @@ def read_catalog(source: Path) -> List[Path]:
     return result
 
 
+def _table_starts(text: str) -> List[int]:
+    """Offsets of table headers outside strings and comments.
+
+    A bracket at line start inside a multiline string or a comment is
+    prose, not a TOML table boundary.
+    """
+    starts = []
+    i, n = 0, len(text)
+    line_start = True
+    while i < n:
+        ch = text[i]
+        if line_start and ch in " \t":
+            i += 1
+            continue
+        if line_start and ch == "[":
+            starts.append(i)
+            line_start = False
+            i += 1
+            continue
+        line_start = ch == "\n"
+        if text.startswith(('"""', "'''"), i):
+            delim = text[i : i + 3]
+            end = text.find(delim, i + 3)
+            i = n if end == -1 else end + 3
+            line_start = i > 0 and text[i - 1] == "\n"
+            continue
+        if ch in "\"'":
+            i += 1
+            while i < n and text[i] not in (ch, "\n"):
+                i += 2 if ch == '"' and text[i] == "\\" else 1
+            i += 1
+            continue
+        if ch == "#":
+            end = text.find("\n", i)
+            i = n if end == -1 else end
+            continue
+        i += 1
+    return starts
+
+
 def release_manifest(text: str, released: List[Path]) -> str:
     """Filter the manifest's two adapter arrays while preserving unrelated TOML."""
     names = {path.name for path in released}
-    starts = [match.start() for match in TABLE.finditer(text)]
+    starts = _table_starts(text)
     output = [text[: starts[0]]] if starts else [text]
     if SKILLS_KEY.search(output[0]):
         raise ValueError("unsupported top-level OS Skills adapter declaration")

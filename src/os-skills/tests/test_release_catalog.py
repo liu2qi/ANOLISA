@@ -43,6 +43,27 @@ class ReleaseCatalogCliTest(unittest.TestCase):
             universal_newlines=True,
         )
 
+    def test_manifest_ignores_table_headers_in_multiline_strings(self) -> None:
+        (self.source / "component.toml").write_text(
+            '[component]\nname = "os-skills"\n'
+            'description = """\n[adapters]\n'
+            '[[adapters.openclaw.skills]]\nprose\n"""\n'
+            "# [adapters] in a comment\n"
+            '[[adapters]]\nframework = "hermes"\n'
+            '[[adapters.hermes.skills]]\nname = "released"\n'
+            'source = "{datadir}/skills/released/"\n'
+            '[[adapters.hermes.skills]]\nname = "incubating"\n'
+            'source = "{datadir}/skills/incubating/"\n',
+            encoding="utf-8",
+        )
+        output = self.source / "filtered.toml"
+        result = self.run_catalog("manifest", str(self.source), str(output))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = output.read_text(encoding="utf-8")
+        self.assertIn("[[adapters.openclaw.skills]]", text)
+        self.assertIn('name = "released"', text)
+        self.assertNotIn("incubating", text)
+
     def test_paths_output_is_relative_skill_manifests_in_catalog_order(self) -> None:
         result = self.run_catalog("paths", str(self.source))
         self.assertEqual(result.returncode, 0, result.stderr)
