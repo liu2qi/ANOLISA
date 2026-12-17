@@ -135,7 +135,7 @@ def _read_crontab() -> Optional[List[str]]:
     try:
         result = subprocess.run(
             ["crontab", "-l"],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
         )
         if result.returncode != 0:
             # "no crontab for <user>" is normal (exit 1 on first use)
@@ -156,7 +156,7 @@ def _write_crontab(lines: List[str]) -> bool:
     try:
         result = subprocess.run(
             ["crontab", "-"],
-            input=content, capture_output=True, text=True, timeout=10,
+            input=content, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
         )
         return result.returncode == 0
     except Exception:

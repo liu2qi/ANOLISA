@@ -134,7 +134,7 @@ def _on_session_start(session_id: str = "", model: str = "", **_: Any) -> None:
     init_output = manager.init_workspace(workspace=resolved_workspace)
     if init_output.exit_code != 0:
         print(
-            f"[ws-ckpt] init failed ✗ {init_output.stderr.strip() or init_output.stdout.strip()}",
+            f"[ws-ckpt] init failed FAILED: {init_output.stderr.strip() or init_output.stdout.strip()}",
             flush=True,
         )
         return
@@ -156,9 +156,9 @@ def _on_session_start(session_id: str = "", model: str = "", **_: Any) -> None:
     )
 
     if result.success:
-        print(f"[ws-ckpt] Initial snapshot saved ✓ {result.snapshot}", flush=True)
+        print(f"[ws-ckpt] Initial snapshot saved OK {result.snapshot}", flush=True)
     else:
-        print(f"[ws-ckpt] Initial snapshot failed ✗ {result.message}", flush=True)
+        print(f"[ws-ckpt] Initial snapshot failed FAILED: {result.message}", flush=True)
 
 
 def _on_pre_llm_call(
@@ -239,9 +239,9 @@ def _on_session_end(
     )
 
     if result.success:
-        print(f"[ws-ckpt] Turn {turn} snapshot saved ✓ {result.snapshot}", flush=True)
+        print(f"[ws-ckpt] Turn {turn} snapshot saved OK {result.snapshot}", flush=True)
     else:
-        print(f"[ws-ckpt] Turn {turn} snapshot failed ✗ {result.message}", flush=True)
+        print(f"[ws-ckpt] Turn {turn} snapshot failed FAILED: {result.message}", flush=True)
 
 
 # ---------------------------------------------------------------------------

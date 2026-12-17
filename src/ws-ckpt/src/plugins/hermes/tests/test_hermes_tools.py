@@ -187,6 +187,19 @@ class TestRunWsCkptCmd:
         assert output == "ok"
 
     @patch("hermes.tools.subprocess.run")
+    def test_decodes_cli_output_as_utf8(self, mock_run):
+        # The Rust CLI prints UTF-8 markers even under an ASCII locale;
+        # locale-default decoding would fail an acknowledged rollback.
+        mock_run.return_value = MagicMock(
+            returncode=0, stdout="\u2713 Rolled back\n", stderr=""
+        )
+        ok, output = _run_ws_ckpt_cmd(["ws-ckpt", "rollback"])
+        assert ok is True
+        assert output == "\u2713 Rolled back"
+        assert mock_run.call_args.kwargs["encoding"] == "utf-8"
+        assert mock_run.call_args.kwargs["errors"] == "replace"
+
+    @patch("hermes.tools.subprocess.run")
     def test_failure(self, mock_run):
         mock_run.return_value = MagicMock(returncode=1, stdout="", stderr="err msg")
         ok, output = _run_ws_ckpt_cmd(["ws-ckpt", "status"])
