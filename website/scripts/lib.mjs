@@ -36,6 +36,19 @@ export async function walkFiles(root, predicate = () => true) {
   return files.sort();
 }
 
+// Only component-root changelogs qualify, so stop at each component
+// directory instead of walking nested build trees below it.
+export async function findComponentChangelogs(root) {
+  if (!(await exists(root))) return [];
+  const changelogs = [];
+  for (const entry of await readdir(root, {withFileTypes: true})) {
+    if (!entry.isDirectory()) continue;
+    const changelog = path.join(root, entry.name, 'CHANGELOG.md');
+    if (await exists(changelog)) changelogs.push(changelog);
+  }
+  return changelogs.sort();
+}
+
 export function toPosix(filePath) {
   return filePath.split(path.sep).join('/');
 }

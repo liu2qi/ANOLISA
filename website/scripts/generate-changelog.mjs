@@ -1,15 +1,10 @@
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
-import {exists, repoRoot, stripCopilotShellNavigation, toPosix, walkFiles, writeGenerated} from './lib.mjs';
+import {exists, findComponentChangelogs, repoRoot, stripCopilotShellNavigation, toPosix, writeGenerated} from './lib.mjs';
 
 const componentChangelogs = [];
 for (const sourceRoot of ['src', 'distribution']) {
-  const root = path.join(repoRoot, sourceRoot);
-  if (!(await exists(root))) continue;
-  componentChangelogs.push(
-    ...(await walkFiles(root, (file) => path.basename(file) === 'CHANGELOG.md'))
-      .filter((file) => path.relative(root, file).split(path.sep).length === 2),
-  );
+  componentChangelogs.push(...(await findComponentChangelogs(path.join(repoRoot, sourceRoot))));
 }
 componentChangelogs.sort();
 const sourceLocaleLink = /^\[(?:中文版|English)\]\(CHANGELOG(?:_zh)?\.md\)\r?\n(?:\r?\n)?/m;
