@@ -71,7 +71,9 @@ _LOCK_PATH = _default_lock_path()
 _LOCK_MAX_WAIT_S = 5.0
 _LOCK_POLL_INTERVAL_S = 0.05
 
-_CRON_RE = re.compile(r"^\S+(?:[ \t]+\S+){4}$")
+# Fields exclude # and = so a validated schedule is always recognizable
+# as a plugin-owned crontab line by _CRON_JOB below.
+_CRON_RE = re.compile(r"^[^\s#=]+(?:[ \t]+[^\s#=]+){4}$")
 _CRON_UNSAFE_SCHEDULE_CHARS = ("\n", "\r", "%")
 # Cron pairs backslashes before %, so a literal backslash before % cannot be
 # escaped reliably; such workspaces are rejected instead.
@@ -201,6 +203,12 @@ def validate_cron_expr(expr: str) -> bool:
     """Return True if expr looks like a valid single-line 5-field cron expression."""
     if any(ch in expr for ch in _CRON_UNSAFE_SCHEDULE_CHARS):
         return False
+    # Validator policy, separate from ownership matching: reject ASCII
+    # controls other than the tab field separator. The ownership matcher
+    # would still match some of these fields (e.g. DEL), so this explicit
+    # check is what keeps such schedules out.
+    if any((ord(ch) < 0x20 and ch != "\t") or ord(ch) == 0x7F for ch in expr):
+        return False
     return bool(_CRON_RE.match(_trim_cron_padding(expr)))
 
 
@@ -217,7 +225,7 @@ def parse_schedules_update(value: str, current: List[str]) -> tuple[Optional[Lis
     if len(sub_val) >= 2 and sub_val[0] == sub_val[-1] and sub_val[0] in ('"', "'"):
         sub_val = sub_val[1:-1]
 
-    result = list(current)
+    result = list(dict.fromkeys(current))
     if sub_action == "add":
         normalized = _trim_cron_padding(sub_val)
         if not normalized:
@@ -248,7 +256,7 @@ def parse_schedules_update(value: str, current: List[str]) -> tuple[Optional[Lis
                 if not validate_cron_expr(e):
                     return None, f'Invalid cron expression in array: "{e}"'
                 normalized_list.append(_trim_cron_padding(e))
-            result = normalized_list
+            result = list(dict.fromkeys(normalized_list))
         except (ValueError, _json.JSONDecodeError):
             return None, "set requires a JSON array, e.g. '[\"0 * * * *\"]'"
     else:
@@ -335,10 +343,7 @@ class CrontabManager:
             if (
                 "\n" in target
                 or "\r" in target
-                or any(
-                    any(ch in s for ch in _CRON_UNSAFE_SCHEDULE_CHARS)
-                    for s in schedules
-                )
+                or any(not validate_cron_expr(s) for s in schedules)
             ):
                 return False
             # A backslash before % cannot reach the job intact, so refuse to
@@ -363,7 +368,7 @@ class CrontabManager:
                 return False
             kept = [l for l in lines if not _match_workspace(l, workspace, target)]
             for s in schedules:
-                kept.append(_build_cron_line(target, s, binary))
+                kept.append(_build_cron_line(target, _trim_cron_padding(s), binary))
             return _write_crontab(kept)
         return CrontabManager._with_lock(_do)
 
